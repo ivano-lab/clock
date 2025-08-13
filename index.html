@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Relógio</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="icons8-alarm-clock-16.png">
+
+  <style>
+    :root {
+      /* Tamanho base do relógio: cresce com a viewport mas tem limite */
+      --clock-size: min(80vmin, 520px);
+      --bg: #0b0f14;
+      --fg: #e8f0ff;
+      --muted: #a9b3c5;
+      --accent: #7aa2ff;
+      --glass: rgba(255,255,255,.06);
+      color-scheme: light dark;
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root { --bg: #f5f7fb; --fg: #121621; --muted: #5c667a; --glass: rgba(0,0,0,.04); }
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      font-family: "Nunito", system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(1200px 1200px at 10% 10%, rgba(122,162,255,.12), transparent 60%),
+                  radial-gradient(1200px 1200px at 90% 90%, rgba(122,255,204,.09), transparent 60%),
+                  var(--bg);
+      color: var(--fg);
+      display: grid;
+      place-items: center;
+      padding: 2rem;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: calc(var(--clock-size) + 22rem);
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1.25rem;
+    }
+
+    @media (min-width: 860px) {
+      .wrap { grid-template-columns: var(--clock-size) 1fr; align-items: center; }
+    }
+
+    /* Cartão lateral */
+    .panel {
+      background: var(--glass);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,.08);
+      border-radius: 1.25rem;
+      padding: clamp(1rem, 2.5vmin, 2rem);
+      box-shadow: 0 10px 28px rgba(0,0,0,.25);
+    }
+
+    .title { font-size: clamp(1.25rem, 2.4vmin + .6rem, 2rem); margin: 0 0 .25rem; }
+    .subtitle { margin: 0; color: var(--muted); font-weight: 600; }
+
+    .clock {
+      --size: var(--clock-size);
+      width: var(--size);
+      height: var(--size);
+      margin-inline: auto;
+      position: relative;
+      border-radius: 50%;
+      background:
+        /* marcações finas (minutos) */
+        conic-gradient(from 0deg,
+          color-mix(in lab, var(--muted) 18%, transparent) 0 1deg,
+          transparent 1deg 6deg) ,
+        /* corona com gradiente */
+        radial-gradient(circle at 50% 30%, rgba(255,255,255,.08), rgba(0,0,0,.22) 65%);
+      background-size: 6deg 6deg, cover;
+      box-shadow:
+        inset 0 0 0 6px rgba(255,255,255,.05),
+        inset 0 0 30px rgba(0,0,0,.35),
+        0 20px 50px rgba(0,0,0,.35);
+      display: grid; place-items: center;
+      isolation: isolate;
+    }
+
+    /* marcações grossas a cada 5 minutos (horas) */
+    .ticks {
+      position: absolute; inset: 0; border-radius: 50%;
+      mask: radial-gradient(circle at center, transparent 0 calc(50% - 8px), black calc(50% - 8px));
+      background:
+        conic-gradient(
+          var(--fg) 0 2deg, transparent 2deg 30deg);
+      background-size: 30deg 30deg;
+      opacity: .9;
+      pointer-events: none;
+    }
+
+    /* Centro em vidro */
+    .hub {
+      position: absolute; width: 18px; height: 18px; border-radius: 50%;
+      background: radial-gradient(circle, var(--fg), var(--accent));
+      box-shadow: 0 0 12px rgba(0,0,0,.45);
+      z-index: 5;
+    }
+
+    .hand {
+      position: absolute; inset: 0; display: grid; place-items: center;
+      transform: rotate(var(--deg, 0deg));
+      transition: transform .2s cubic-bezier(.2,.9,.2,1);
+    }
+
+    .hand > i {
+      display: block; transform-origin: 50% 90%; border-radius: 999px;
+      box-shadow: 0 6px 12px rgba(0,0,0,.35);
+    }
+
+    .h > i { width: 12px; height: calc(var(--size) * .28); background: linear-gradient(#2223, #0000), var(--fg); }
+    .m > i { width: 8px;  height: calc(var(--size) * .36); background: linear-gradient(#2223, #0000), var(--accent); }
+    .s > i { width: 3px;  height: calc(var(--size) * .40); background: currentColor; color: #ff5d5d; box-shadow: 0 0 0 1px rgba(0,0,0,.3), 0 6px 14px rgba(0,0,0,.4); }
+
+    /* contrapeso do ponteiro de segundos */
+    .s::after {
+      content: ""; position: absolute; width: 10px; height: 10px; border-radius: 50%;
+      background: currentColor; transform: translateY(calc(var(--size) * .15));
+    }
+
+    .glass-ring {
+      position: absolute; inset: 12px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 20%, rgba(255,255,255,.2), transparent 60%);
+      pointer-events: none; filter: blur(1px);
+    }
+
+    .info {
+      display: grid; gap: .25rem; align-content: start;
+    }
+
+    .digital {
+      font-variant-numeric: tabular-nums; font-weight: 700;
+      text-align: center;
+      font-size: clamp(2rem, 8vmin, 4rem);
+      line-height: 1; letter-spacing: .02em;
+    }
+
+    .date { color: var(--muted); font-weight: 700; letter-spacing: .08em; text-transform: uppercase; text-align: center;}
+
+    .controls { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .5rem; }
+
+    button, select {
+      appearance: none; border: 1px solid rgba(255,255,255,.12);
+      background: var(--glass); color: var(--fg);
+      padding: .6rem .9rem; border-radius: .75rem; font-weight: 700; cursor: pointer;
+      box-shadow: 0 6px 16px rgba(0,0,0,.12);
+    }
+    button:hover, select:hover { filter: brightness(1.05); }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <section aria-label="Relógio analógico" class="clock" id="clock">
+      <div class="ticks" aria-hidden="true"></div>
+      <div class="hand h" id="h"><i></i></div>
+      <div class="hand m" id="m"><i></i></div>
+      <div class="hand s" id="s"><i></i></div>
+      <div class="hub" aria-hidden="true"></div>
+      <div class="glass-ring" aria-hidden="true"></div>
+    </section>
+
+    <aside class="panel info">
+      <div class="digital" id="digital" aria-live="polite">--:--:--</div>
+      <div class="date" id="date">--</div>
+      <div class="controls">
+        <label>
+          <select id="fmt" aria-label="Formato de horário">
+            <option value="24">Formato 24h</option>
+            <option value="12">Formato 12h</option>
+          </select>
+        </label>
+        <button id="toggleSmooth" type="button" aria-pressed="true">Segundos suaves: Ativo</button>
+        <button><a href="cronometer.html">Cronômetro</a></button>
+        <button><a href="temporizer.html">Temporizador</a></button>
+      </div>
+    </aside>
+  </main>
+
+  <script>
+    (function(){
+      const elH = document.getElementById('h');
+      const elM = document.getElementById('m');
+      const elS = document.getElementById('s');
+      const digital = document.getElementById('digital');
+      const dateEl = document.getElementById('date');
+      const fmtSel = document.getElementById('fmt');
+      const smoothBtn = document.getElementById('toggleSmooth');
+
+      let smooth = true;
+
+      function pad(n){ return String(n).padStart(2,'0'); }
+
+      function update(){
+        const now = new Date();
+        const ms = now.getMilliseconds();
+        const s = now.getSeconds() + (smooth ? ms/1000 : 0);
+        const m = now.getMinutes() + s/60;
+        const h = (now.getHours() % 12) + m/60;
+
+        const degS = s * 6; // 360/60
+        const degM = m * 6;
+        const degH = h * 30; // 360/12
+
+        elS.style.setProperty('--deg', degS + 'deg');
+        elM.style.setProperty('--deg', degM + 'deg');
+        elH.style.setProperty('--deg', degH + 'deg');
+
+        const use12 = fmtSel.value === '12';
+        let hrs = now.getHours();
+        let suffix = '';
+        if (use12) { suffix = hrs >= 12 ? ' PM' : ' AM'; hrs = hrs % 12 || 12; }
+        digital.textContent = `${pad(hrs)}:${pad(now.getMinutes())}:${pad(Math.floor(now.getSeconds()))}${suffix}`;
+
+        const dias = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
+        const meses = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
+        dateEl.textContent = `${dias[now.getDay()]}, ${pad(now.getDate())} ${meses[now.getMonth()]} ${now.getFullYear()}`;
+      }
+
+      fmtSel.addEventListener('change', update);
+      smoothBtn.addEventListener('click', () => {
+        smooth = !smooth;
+        smoothBtn.textContent = `Segundos suaves: ${smooth ? 'Ativo' : 'Inativo'}`;
+        if (!smooth) {
+          // evitar interpolação quando desativado
+          document.documentElement.style.setProperty('--no-trans', '1');
+          elS.style.transition = 'none';
+        } else {
+          elS.style.transition = '';
+        }
+      });
+
+      // tick
+      update();
+      setInterval(update, 1000/30); 
+    })();
+  </script>
+</body>
+</html>
